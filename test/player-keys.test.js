@@ -119,7 +119,7 @@ function player(canControl = true) {
   const scope = { video, document, root, page, P, $, seek, slider, stage, volume: {}, HSSubs: global.window.HSSubs, setTimeout: (fn, ms) => { if (ms === 220) fn(); return 0; }, clearTimeout() {},
     toast: note('toast'), flipSubs: note('flipSubs'), toggleFullscreen: note('toggleFullscreen'), lockedNote: note('locked'), fullscreenEl: () => document.fullscreenElement,
     menuOpen: () => open.menu, hideMenus: close('menu'), currentPosition: () => video.currentTime,
-    wake() {}, canIdle: () => true, previewAt() {}, hidePreview() {}, renderTime() {}, dragging: false, releaseTimer: 0, idleTimer: 0 };
+    wake() {}, hideControls() {}, previewAt() {}, hidePreview() {}, renderTime() {}, dragging: false, releaseTimer: 0 };
   run('player-core.js', [
     ["function command(name", "// iOS only lets"],
     ["$('#bar-play').onclick", "// The seek bar."],
@@ -275,6 +275,79 @@ test('a mouse click on the picture plays and pauses; a tap does not', () => {
   click('mouse', element('button')); assert.equal(video.paused, false);
   click('touch'); assert.equal(video.paused, false);
   click('mouse'); assert.equal(video.paused, true);
+});
+
+/** The player's own rules for hiding the controls. hover: the mouse rests on something to click. */
+function controls(t, hasHover = true) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const classes = new Set(), now = { hover: false, menu: false, picker: false, volume: false };
+  const root = { hidden: false, classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } };
+  const video = fakeVideo(), stage = events(), document = events();
+  const { wake, drag } = run('player-core.js', [['let idleTimer = null;', "$('#player-close').onclick"]], {
+    root, video, stage, document, window: { matchMedia: () => ({ matches: hasHover }) },
+    $: (sel) => ((sel.includes(':hover') ? now.hover : now.volume) ? {} : null),
+    menuOpen: () => now.menu, page: { pickerOpen: () => now.picker }, toggleFullscreen() {}, togglePlay() {}, dragging: false,
+  }, '{ wake, drag: (on) => { dragging = on; } }');
+  return {
+    root, video, stage, document, now, wake, drag, wait: (ms) => t.mock.timers.tick(ms), shown: () => !classes.has('idle'),
+    leave: (pointerType = 'mouse') => stage.fire('pointerleave', { pointerType }),
+  };
+}
+
+test('the controls hide 2.5 seconds after the last activity, playing or paused', (t) => {
+  const { video, stage, wake, wait, shown } = controls(t);
+  for (const paused of [false, true]) {
+    video.paused = paused;
+    wake(); wait(2499); assert.equal(shown(), true);
+    wait(1); assert.equal(shown(), false);
+    for (const type of ['pointermove', 'touchstart', 'keydown', 'focusin']) {
+      stage.fire(type, {}); assert.equal(shown(), true, type);
+      wait(2000); stage.fire(type, {}); wait(2000); assert.equal(shown(), true, type);
+      wait(500); assert.equal(shown(), false, type);
+    }
+  }
+});
+
+test('the controls hide as soon as the mouse leaves the video, playing or paused', (t) => {
+  const { video, now, wake, leave, shown } = controls(t);
+  for (const paused of [false, true]) {
+    video.paused = paused;
+    now.hover = true; // it left over a button
+    wake(); leave('touch'); assert.equal(shown(), true);
+    leave(); assert.equal(shown(), false);
+  }
+});
+
+test('the controls stay while the mouse rests on one, but not for a tap that left :hover behind', (t) => {
+  const { now, wake, wait, shown } = controls(t);
+  now.hover = true; wake(); wait(9000); assert.equal(shown(), true);
+  now.hover = false; wait(2500); assert.equal(shown(), false);
+  t.mock.timers.reset();
+  const touch = controls(t, false);
+  touch.now.hover = true; touch.wake(); touch.wait(2500); assert.equal(touch.shown(), false);
+});
+
+test('a menu, the emote picker or a drag keeps the controls, also once the mouse has left', (t) => {
+  const { now, drag, document, wake, wait, leave, shown } = controls(t);
+  const uses = { menu: (on) => { now.menu = on; }, picker: (on) => { now.picker = on; }, volume: (on) => { now.volume = on; }, seek: drag };
+  for (const [name, use] of Object.entries(uses)) {
+    use(true); wake(); leave(); wait(9000); assert.equal(shown(), true, name);
+    use(false); document.fire('click', {}); // the click that closed it starts the wait again
+    wait(2499); assert.equal(shown(), true, name);
+    wait(1); assert.equal(shown(), false, name);
+  }
+  drag(true); wake(); leave(); drag(false); leave(); assert.equal(shown(), false); // let go outside
+});
+
+test('a tap on the picture shows or hides the controls, playing or paused', (t) => {
+  const { video, stage, wake, shown } = controls(t, false);
+  const tap = () => { stage.fire('pointerdown', { pointerType: 'touch' }); stage.fire('touchstart', {}); stage.fire('click', { target: video, detail: 1 }); };
+  video.closest = () => null;
+  for (const paused of [false, true]) {
+    video.paused = paused;
+    wake(); tap(); assert.equal(shown(), false);
+    tap(); assert.equal(shown(), true);
+  }
 });
 
 test('the host and users may control the video, and only the host may remove people', () => {
