@@ -85,7 +85,7 @@ window.HSPlayer = { create(page) {
     </div>
     <div class="audio-menu settings-menu" id="settings-menu" role="menu" aria-label="Settings" hidden></div>
   </div>`);
-  const video = $('#video'), stage = $('#player-stage'), bar = $('#player-bar');
+  const video = $('#video'), stage = $('#player-stage');
   // key: what choices are remembered by (the show or movie); sub: the line under the title; fps: for single-picture steps
   const P = { fileId: null, planFile: null, key: '', sub: '', fps: 0, plan: null, planGen: 0, offset: 0, hls: null, airplay: false, retried: false, audio: undefined, noDirect: new Set(), noHlsJs: new Set(), noWhole: new Set(), gotMeta: false, start: 0 };
 
@@ -883,7 +883,7 @@ window.HSPlayer = { create(page) {
   });
   $('#audio-menu').addEventListener('click', (e) => { const b = e.target.closest('[data-audio]'); if (b) chooseAudio(Number(b.dataset.audio)); });
   document.addEventListener('click', (e) => { if (!$('#audio-menu').hidden && !e.target.closest('#audio-menu,#player-audio')) hideAudioMenu(); });
-  video.addEventListener('playing', () => { showMsg(null); P.retried = false; clearTimeout(P.watchdog); if (P.plan) clog('playing'); wake(); });
+  video.addEventListener('playing', () => { showMsg(null); P.retried = false; clearTimeout(P.watchdog); if (P.plan) clog('playing'); });
   video.addEventListener('play', wake);
   video.addEventListener('pause', wake);
   // Shows what just happened in the middle of the picture, whatever caused it (a click, a key, a media key, the party's
@@ -904,6 +904,7 @@ window.HSPlayer = { create(page) {
   let announcedAt = 0;
   function announce({ action, pos, name }) {
     if (!P.plan) return;
+    wake();
     announcedAt = Date.now();
     const seeked = action === 'seek';
     fade($('#player-flash'), seeked ? '' : ICON[action], 0.6, 1000);
@@ -1106,17 +1107,16 @@ window.HSPlayer = { create(page) {
   // ------------------------------------------------------------ hiding the controls, and clicks on the picture
   let idleTimer = null;
   const HOVER = window.matchMedia('(hover: hover)');
-  function canIdle() {
-    return !video.paused && !dragging && !menuOpen() && !page.pickerOpen() && !$('.player-bar :focus-visible')
-      && !(HOVER.matches && bar.matches(':hover'));
-  }
-  function wake() {
-    root.classList.remove('idle');
+  // The same whether the video plays, is paused, loads or has ended. What is in use stays, even once the mouse has left the
+  // player; a mouse resting on something to click only stops the timer.
+  const inUse = () => dragging || menuOpen() || page.pickerOpen() || !!$('.volume-slide input:active');
+  const pointedAt = () => HOVER.matches && !!$('.seek:hover, .bar-volume:hover, .player-bar button:hover, .player-top button:hover');
+  function hideControls() { clearTimeout(idleTimer); root.classList.add('idle'); }
+  function idleSoon() {
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      if (canIdle()) root.classList.add('idle');
-    }, 2500);
+    idleTimer = setTimeout(() => { if (inUse() || pointedAt()) idleSoon(); else hideControls(); }, 2500);
   }
+  function wake() { root.classList.remove('idle'); idleSoon(); }
   // A mouse click plays or pauses, a double click is full screen. A tap only shows or hides the controls.
   let press = {}, clickTimer = null;
   stage.addEventListener('pointerdown', (e) => {
@@ -1129,19 +1129,18 @@ window.HSPlayer = { create(page) {
     if (e.target !== video && e.target !== stage) return;
     if (press.open) return; // this click closes the menu
     if (!press.mouse) {
-      if (press.idle || !canIdle()) wake(); else { clearTimeout(idleTimer); root.classList.add('idle'); }
+      if (press.idle) wake(); else hideControls();
       return;
     }
     clearTimeout(clickTimer);
     if (e.detail > 1) { if (e.detail === 2) toggleFullscreen(); return; }
     clickTimer = setTimeout(togglePlay, 220); // unless a second click follows: guests would see a pause and a start
   });
-  ['pointermove', 'touchstart', 'keydown'].forEach((ev) => stage.addEventListener(ev, wake, { passive: true }));
+  ['pointermove', 'touchstart', 'keydown', 'focusin'].forEach((ev) => stage.addEventListener(ev, wake, { passive: true }));
   stage.addEventListener('pointerleave', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    clearTimeout(idleTimer);
-    if (canIdle()) root.classList.add('idle');
+    if (e.pointerType === 'mouse' && !inUse()) hideControls();
   });
+  document.addEventListener('click', () => { if (!root.hidden && !root.classList.contains('idle')) idleSoon(); }); // it may have closed a menu
   $('#player-close').onclick = () => page.back();
 
   // ------------------------------------------------------------ full screen
@@ -1204,7 +1203,7 @@ window.HSPlayer = { create(page) {
     if (key === 'c') { flipSubs(); wake(); }
     if (key === '<' || key === '>') { stepSpeed(key === '>' ? 1 : -1); wake(); }
     if (key === 'f') toggleFullscreen();
-    if (key === 's' && page.canControl()) page.skip();
+    if (key === 's' && page.canControl()) { page.skip(); wake(); }
   });
 
   /** Fits the picture again after the page changed the player's size. */
