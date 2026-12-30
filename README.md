@@ -99,17 +99,17 @@ On the host computer, click the activity icon at the bottom right of the library
 
 ![Control Center showing sample CPU and memory use, subtitle timing, media preparation, and pending counts](docs/media/control.png)
 
-Charts retain up to an hour of in-memory host CPU, memory, media traffic, free space, and (on NVENC hosts) NVIDIA GPU usage; hover over a sparkline to inspect individual samples. Expand **Pending** to view queued timing, media preparation, OCR, and clip jobs. Use **Pause preparation** to halt background remuxing without interrupting playback or clip exports, or **Clear idle cache** to free prepared copies older than a day while leaving originals and clips untouched.
+Charts retain up to an hour of in-memory host CPU, memory, media traffic, free space, and (on NVENC hosts) NVIDIA GPU usage; hover over a sparkline to inspect individual samples. Expand **Pending** to view queued timing, media preparation, and OCR jobs. Use **Pause preparation** to halt background remuxing without interrupting playback or clip exports, or **Clear idle cache** to free prepared copies older than a day while leaving originals and clips untouched.
 
 ## Game Clips
 
-Drop recordings into `Media/Game Clips/` inside the HomeStream folder (or configure `clipsDir` in `config.json`). HomeStream converts recordings into H.264/AAC MP4 files up to 1080p so they stream cleanly in browsers; conversion requires at most one audio track and no embedded subtitles, and trimming requires a hardware encoder or `allowSoftwareTranscode: true`.
+Drop recordings into `Media/Game Clips/` inside the HomeStream folder (or configure `clipsDir` in `config.json`). Recordings stay as they are: HomeStream compresses only the part you share or save, into an H.264/AAC MP4 up to 1080p, with the first audio track (the one the preview plays). This requires a hardware encoder or `allowSoftwareTranscode: true`. If your browser cannot play a recording, **Make it playable** replaces it with an MP4; that converts all of it and requires at most one audio track and no embedded subtitles.
 
 1. On the host, click the gamepad icon at the bottom right of the library or open [http://localhost:8420/clips](http://localhost:8420/clips) to browse and play recordings. Titles and descriptions stay private to the host.
-2. Open **Trim a highlight**, set start and end times, preview the cut, and click **Save as new clip** (the original recording and any existing links stay intact).
-3. With [outside sharing](#sharing) enabled, select a clip, pick **1 hour**, **24 hours**, or **7 days**, and click **Create link**.
+2. Set the start and end of the part you want and preview it.
+3. With [outside sharing](#sharing) enabled, pick **1 hour**, **24 hours**, or **7 days**, and click **Share**. A spinner shows while the selected part is compressed, then its link appears. **Save without a link** only makes the clip. The original recording and any existing links stay intact.
 
-![Game Clips Studio with a sample recording trimmed from 16 to 42 seconds](docs/media/clips.png)
+![Game Clips Studio compressing 30 seconds chosen from a 10-minute sample recording](docs/media/clips.png)
 
 Anyone with a clip link can watch or download that clip without access to your library. Creating a new link replaces the previous one for that clip, **Revoke** stops access immediately, and restarting HomeStream expires all temporary clip links.
 

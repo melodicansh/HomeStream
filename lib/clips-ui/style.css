@@ -24,13 +24,14 @@ form { display: grid; gap: 16px; border-block: 1px solid var(--hairline); paddin
 .line { justify-content: flex-start; flex-wrap: wrap; }
 .line input, #file { flex: 1; }
 #result { min-height: 1.5em; }
-summary { cursor: pointer; font-size: 18px; font-weight: 700; }
+#trim h2 { margin-top: 0; font-size: 18px; }
 #trim { padding: 16px; background: var(--panel); border-radius: 12px; }
 .cut { display: grid; grid-template-columns: 104px 1fr 100px; gap: 12px; margin-bottom: 8px; }
 .cut input, #mute { margin: 0; padding: 4px; accent-color: var(--accent); }
 #mute { display: inline; width: auto; }
-#export:enabled { border-color: var(--clear); font-weight: 700; background: var(--accent); color: var(--ink); }
-#exportStatus { margin: 0; }
+#share:enabled { border-color: var(--clear); font-weight: 700; background: var(--accent); color: var(--ink); }
+.busy { flex: none; width: 24px; height: 24px; border: 3px solid var(--edge); border-top-color: var(--accent); border-radius: 50%; animation: busy 0.9s linear infinite; }
+@media(prefers-reduced-motion: reduce) { .busy { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; } }
 #shareTarget { display: block; overflow-wrap: anywhere; margin-top: 12px; }
 @media(max-width: 730px) {
   #workspace { grid-template-columns: 1fr; gap: 16px; }
@@ -39,3 +40,4 @@ summary { cursor: pointer; font-size: 18px; font-weight: 700; }
   .line { font-size: 14px; }
 }
 }
+@keyframes busy { to { transform: rotate(360deg); } }

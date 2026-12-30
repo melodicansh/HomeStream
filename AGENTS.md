@@ -15,7 +15,7 @@ HomeStream is a **zero-npm-dependency Node.js** personal media server (`server.j
 | `lib/previews.js` | On-demand JPEG previews (keyframes only), two FFmpeg workers, newest request first, and up to 128 cached frames in memory |
 | `lib/ffmpeg.js` | Codec/container compatibility matrix, hardware encoder auto-detection (`nvenc`, `qsv`, `amf`, `videotoolbox`, optional `libx264`) |
 | `lib/profiles.js` | Watch history, preset portraits, track defaults, and My List by profile, scoped to the household or a remote account |
-| `lib/clips.js` and `lib/clips-ui/` | Host studio, automatic MP4 conversion, highlight export, and expiring clip links |
+| `lib/clips.js` and `lib/clips-ui/` | Host studio, on-demand export of a selected part (recordings are never converted in the background), and expiring clip links |
 | `lib/control.js` and `lib/control-ui/` | One hour of in-memory host metrics, job estimates, work queues, playback, and cache controls |
 | `lib/timing.js` | Windows background timing pass and progress saved in `data/timing.json` |
 | `lib/state.js` | Safe reads and writes for JSON state files, with `.bak` recovery |

@@ -29,40 +29,41 @@
 </aside>
 <section>
 <video controls playsinline disablepictureinpicture preload="metadata" aria-label="Selected clip"></video>
-<div class="line"><span id="file"></span><span id="prep" role="status"></span><button id="convert" hidden>Retry conversion</button></div>
-<p id="playError" role="alert" hidden>Playback unavailable. Check the conversion status or refresh the page.</p>
-<details id="trim" hidden>
-<summary>Trim a highlight</summary>
-<p>Drag either marker or pause the video and set a point. Times are in seconds.</p>
+<div class="line"><span id="file"></span></div>
+<div id="playError" role="alert" hidden>
+<p>This browser cannot play this recording. HomeStream can replace it with a playable MP4 (up to 1080p), which converts the whole recording.</p>
+<button id="convert">Make it playable</button>
+</div>
+<div id="trim" hidden>
+<h2>Choose the part to share</h2>
+<p>Drag either marker, or pause the video and set a point. Times are in seconds.</p>
 <div class="cut"><button id="markIn">Set start</button><input type="range" aria-label="Start marker" step=".01" min="0" id="startRange"><input type="number" aria-label="Start in seconds" id="startTime" step=".01" min="0"></div>
 <div class="cut"><button id="markOut">Set end</button><input type="range" aria-label="End marker" step=".01" min="0" id="endRange"><input type="number" aria-label="End in seconds" id="endTime" step=".01" min="0"></div>
 <div class="line"><button id="preview">Preview</button><span id="length"></span><label><input type="checkbox" id="mute"> Remove audio</label></div>
-<label>Highlight title<input id="highlight" maxlength="160"></label>
-<div class="line"><button id="export">Save as new clip</button><span>Original and its links stay unchanged.</span></div>
-<p id="exportStatus" role="status"></p>
-</details>
-<form>
-<label>Title<input id="title" maxlength="160"></label>
-<label>Description<textarea rows="3" id="description" maxlength="2000"></textarea></label>
-<div class="line"><button class="primary">Save changes</button><span>Only you see these details.</span></div>
-</form>
-<h2>Temporary link</h2>
+<label id="highlightRow">Name for the new clip<input id="highlight" maxlength="160"></label>
+</div>
 <div role="status">
 <p id="shareOff" hidden>To create a link, turn on <button class="linkish" data-open-sharing>Sharing</button> in the top bar.</p>
 <p id="shareStarting" hidden>Sharing is starting…</p>
 </div>
 <div id="shareInfo" hidden>
 <strong id="shareTarget"></strong>
-<p>Anyone with the link can watch or save this video. A new link replaces the last one. Restarting Home Stream expires all links.</p>
+<p>Anyone with the link can watch or save this video. Restarting Home Stream expires all links.</p>
 </div>
 <p id="paused" hidden></p>
 <div class="line"><select aria-label="Link lifetime"><option value="1">1 hour</option><option value="24" selected>24 hours</option><option value="168">7 days</option></select>
-<button id="share">Create link</button><button id="revoke">Revoke</button></div>
+<button id="share">Share</button><button id="export">Save without a link</button><button id="revoke">Revoke link</button></div>
+<div class="line" id="working" role="status" hidden><i class="busy" aria-hidden="true"></i><span id="workingText"></span></div>
 <div id="live" hidden>
 <div class="line"><input id="url" readonly aria-label="Shared clip URL"><button id="copy">Copy link</button></div>
 <small id="expiry"></small>
 </div>
 <p id="result" role="status"></p>
+<form>
+<label>Title<input id="title" maxlength="160"></label>
+<label>Description<textarea rows="3" id="description" maxlength="2000"></textarea></label>
+<div class="line"><button class="primary">Save changes</button><span>Only you see these details.</span></div>
+</form>
 </section>
 </div>
 </main>

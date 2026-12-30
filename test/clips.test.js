@@ -82,7 +82,6 @@ test('host edits, library separation and single-video links', async t => {
   assert.equal(ready.title, 'Win');
   assert.equal(ready.compatible, true);
   id = ready.id;
-  await clips.prepare();
   assert.equal((await list())[0].id, id);
   const url = await share();
   const response = await get(url, { headers: { Range: 'bytes=1-9' } });
@@ -130,6 +129,7 @@ test('host edits, library separation and single-video links', async t => {
   clips.saveMetadata({ ...clips.metadata(), [id]: { ready: true, description: 'private' } });
   const original = fs.readFileSync(source);
   const originalLink = await share();
+  await get(route + '/revoke', request);
   const cut = { start: 0.71, end: 1.93, title: 'Highlight', mute: false };
   assert.equal((await post('trim', { ...cut, start: -1 })).status, 400);
   assert.equal((await post('trim', { ...cut, end: 15 })).status, 400);
@@ -150,19 +150,48 @@ test('host edits, library separation and single-video links', async t => {
     id = srcId;
     assert.deepEqual(Buffer.from(await (await get(originalLink)).arrayBuffer()), original);
   }
+  // A long recording is never converted by itself. Sharing a selection encodes just that part and leaves the file alone.
   const incoming = path.join(clipsDir, 'new.mp4');
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=2240x960:d=0.4', '-c:v', 'libx264', incoming]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=2240x960:r=10:d=20', '-f', 'lavfi', '-i', 'sine=duration=20',
+    '-f', 'lavfi', '-i', 'sine=f=900:duration=20', '-map', '0', '-map', '1', '-map', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', incoming]);
   fs.utimesSync(incoming, old, old);
-  ahead = 0;
-  await clips.prepare();
-  assert.equal((await list()).find(c => c.name === 'new.mp4').compatible, false);
-  ahead = 31000;
-  await clips.prepare();
-  const optimized = (await list()).find(c => c.name === 'new.mp4');
-  assert.equal(optimized.compatible, true);
-  const { streams } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', incoming]));
+  const bytes = fs.readFileSync(incoming);
+  const count = fs.readdirSync(clipsDir).length;
+  clips.start();
+  await new Promise(resolve => setTimeout(resolve, 300));
+  clips.stop();
+  clips.stopped = false;
+  assert.ok(!clips.converting);
+  const recording = (await list()).find(c => c.name === 'new.mp4');
+  assert.equal(recording.compatible, false);
+  id = recording.id;
+  const part = { start: 8, end: 11, title: 'Best part', mute: false, hours: 24 };
+  assert.equal((await post('trim', { ...part, hours: 5 })).status, 400);
+  sharing = false;
+  assert.equal((await post('trim', part)).status, 409);
+  assert.equal(fs.readdirSync(clipsDir).length, count); // refused before any encoding
+  sharing = true;
+  const answer = await post('trim', part);
+  assert.equal(answer.status, 201);
+  const made = await answer.json();
+  assert.ok(made.expires > Date.now() + 23 * 3600000);
+  const { streams, format } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', path.join(clipsDir, made.name)]));
+  assert.ok(Math.abs(format.duration - 3) < .15);
+  assert.deepEqual(streams.map(s => s.codec_type), ['video', 'audio']); // the track the preview plays
   assert.equal(streams[0].width, 1920);
   assert.ok(Math.abs(streams[0].height - 823) <= 1);
+  assert.deepEqual(Buffer.from(await (await get(new URL(made.url).pathname)).arrayBuffer()), fs.readFileSync(path.join(clipsDir, made.name)));
+  assert.deepEqual(fs.readFileSync(incoming), bytes);
+  assert.equal((await list()).find(c => c.id === id).url, undefined);
+  // Sharing the same part again makes a new link to the same file.
+  const again = await (await post('trim', part)).json();
+  assert.equal(again.name, made.name);
+  assert.notEqual(again.url, made.url);
+  assert.equal(fs.readdirSync(clipsDir).length, count + 1);
+  // All of it, without converting the recording itself.
+  const full = await (await post('trim', { ...part, start: 0, end: 20 })).json();
+  assert.ok(Math.abs(JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_format', '-of', 'json', path.join(clipsDir, full.name)])).format.duration - 20) < .5);
+  assert.deepEqual(fs.readFileSync(incoming), bytes);
   await clips.host({ socket: { remoteAddress: '192.0.2.12' }, headers: { host: 'localhost' } },
     {}, '/clips/list', null, { send: (_, status) => assert.equal(status, 404) });
 });
