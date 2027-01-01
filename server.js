@@ -1202,7 +1202,7 @@ async function planResponse(fileId, q, ctx, ip) {
   }
 }
 
-/** The Watch Party's pages (public/party/): the room, an invite link's page, and the files the room uses. */
+/** The Watch Party's pages (public/party/): the room, which also opens invite links, and the files it uses. */
 function serveParty(req, res, name, q = {}) {
   // Besides the emotes and icons, these are all an invite guest can load from public/.
   const FILES = { 'room.js': 'room.js', 'room.css': 'room.css', 'hls.min.js': path.join('..', 'vendor', 'hls.min.js') };
@@ -1214,16 +1214,10 @@ function serveParty(req, res, name, q = {}) {
     const cache = q.v && q.v === assetVer(file) ? 'public, max-age=31536000, immutable' : 'no-cache';
     return serveFile(req, res, file, { cache, zip: true });
   }
-  const page = !name ? 'room.html' : PARTY_TOKEN.test(name) ? 'join.html' : null; // an invite link looks the same whether or not it still works
-  if (!page) return send(res, 404, 'Not found');
-  const full = path.join(PUBLIC, 'party', page);
+  if (name && !PARTY_TOKEN.test(name)) return send(res, 404, 'Not found'); // an invite link looks the same whether or not it still works
   try {
-    if (page === 'room.html') {
-      const s = stampedHtml(full, Object.entries(FILES).map(([f, rel]) => [`/party/${f}`, path.join(PUBLIC, 'party', rel)]), [['window.__hlsV', path.join(PUBLIC, 'vendor', 'hls.min.js')]]);
-      return send(res, 200, s.buf, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: s.etag, 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
-    }
-    const html = fs.readFileSync(full, 'utf8');
-    return send(res, 200, html, { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
+    const s = stampedHtml(path.join(PUBLIC, 'party', 'room.html'), Object.entries(FILES).map(([f, rel]) => [`/party/${f}`, path.join(PUBLIC, 'party', rel)]), [['window.__hlsV', path.join(PUBLIC, 'vendor', 'hls.min.js')]]);
+    return send(res, 200, s.buf, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: s.etag, 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
   } catch { return send(res, 404, 'Not found'); }
 }
 

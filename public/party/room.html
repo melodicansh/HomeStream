@@ -14,14 +14,15 @@
 <title>Watch Party · Home Stream</title></head>
 <body>
 <div id="gate" class="gate" hidden>
-  <div class="card">
+  <form class="card" id="gate-form" autocomplete="off">
     <div class="brand"><span class="mark"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></span><span>Home<b>Stream</b></span></div>
     <h1 id="gate-title">Watch Party</h1>
     <p id="gate-text"></p>
-    <div id="gate-name" hidden><label for="name">Your name</label><input id="name" maxlength="24" autocomplete="nickname" spellcheck="false"></div>
-    <button id="gate-go" type="button">Enter</button>
+    <div id="gate-name" hidden><label for="name">Your name</label><input id="name" maxlength="24" autocapitalize="words" autocomplete="nickname" spellcheck="false"></div>
+    <button id="gate-go">Enter</button>
+    <div class="msg" id="gate-err" role="alert" hidden></div>
     <a id="gate-home" class="alt" href="/" hidden>Back to Home Stream</a>
-  </div>
+  </form>
 </div>
 <div class="player" id="player" hidden><div class="toast" id="toast" hidden></div></div>
 <script src="/party/focus.js"></script>

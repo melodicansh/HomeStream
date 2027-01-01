@@ -387,6 +387,15 @@ test('the server hands guests every file the Watch Party room loads', () => {
   for (const file of files) assert.ok(list.includes(`'${file}'`), file);
 });
 
+test('an invite link opens the room itself, whether or not it still works', () => {
+  const serve = run('../server.js', [['function serveParty(', '/** For outside visitors: video']], {
+    path, PUBLIC: 'public', PARTY_TOKEN: /^[A-Za-z0-9_-]{43}$/, stampedHtml: (file) => ({ buf: path.basename(file) }), send: (_res, code, body) => `${code} ${body}`,
+  }, 'serveParty');
+  assert.equal(serve({}, {}, ''), '200 room.html');
+  assert.equal(serve({}, {}, 'x'.repeat(43)), '200 room.html');
+  assert.equal(serve({}, {}, 'x'.repeat(42)), '404 Not found');
+});
+
 test('the server hands guests the styled subtitle renderer and nothing else from vendor', () => {
   const pub = path.join(__dirname, '..', 'public'), vendor = path.join(pub, 'vendor');
   const serve = run('../server.js', [['function serveParty(', '/** For outside visitors: video']], {
