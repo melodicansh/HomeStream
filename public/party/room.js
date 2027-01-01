@@ -74,8 +74,8 @@
     $('#gate-name').hidden = !name;
     if (name) $('#name').value = $('#name').value || store.get('hs.party.name') || '';
     const go = $('#gate-go'); go.hidden = !button; go.textContent = button || '';
-    go.disabled = false;
-    go.onclick = onGo || null;
+    go.disabled = false; $('#gate-err').hidden = true;
+    $('#gate-form').onsubmit = (e) => { e.preventDefault(); if (onGo) onGo(); };
     $('#gate-home').hidden = !home;
   }
   const isReal = () => !!S.token;
@@ -93,11 +93,42 @@
     gate({ title: 'Watch party over', text: text || 'The watch party has ended. Thanks for watching!', home: isReal() });
   }
 
-  async function boot() {
+  /** Pick a name and join. The same tap enters the room, so nobody has to confirm twice. */
+  function joinForm({ title, text, button, home, path, data }) {
+    gate({
+      title, text, name: true, button, home,
+      onGo: async () => {
+        const name = $('#name').value.trim();
+        if (!name) { $('#name').focus(); return; }
+        player.prime(); // during the tap, see enter
+        $('#gate-go').disabled = true; $('#gate-err').hidden = true;
+        try {
+          const r = await postJson(path, { ...data, name });
+          store.set('hs.party.name', name);
+          S.token = r.token || ''; store.sset('hs.party.tok', S.token); // a guest got a cookie instead
+          history.replaceState(null, '', '/party'); // remove the invite token from the address bar
+        } catch (e) {
+          $('#gate-err').textContent = e.message || 'Could not join.'; $('#gate-err').hidden = false;
+          $('#gate-go').disabled = false;
+          return;
+        }
+        boot(true);
+      },
+    });
+  }
+
+  async function boot(joined = false) {
+    const link = location.pathname.split('/')[2];
+    if (link) { // the same form whether or not the link still works; only joining tells
+      return joinForm({
+        title: 'You\'re invited to a Watch Party', text: 'Everyone watches the same thing at the same time, with a chat. Pick any name; friends will see it in the chat.',
+        button: 'Join the watch party', path: '/api/party/join', data: { token: link },
+      });
+    }
     try {
       const d = await call('/api/party/state');
       S.data = d;
-      return lobby(d);
+      return joined ? enter() : lobby(d);
     } catch (e) {
       if (e.ended) return endScreen(e.message);
     }
@@ -108,22 +139,10 @@
     if (!info) {
       return gate({ title: 'No watch party here', text: 'This watch party isn\'t available. The link may be out of date or the party may have ended: ask the host for the current link.', home: true });
     }
-    gate({
-      title: 'Watch Party', text: `${info.host} is hosting. Pick a name to join in.`, name: true, button: 'Join', home: true,
-      onGo: async () => {
-        const name = $('#name').value.trim();
-        if (!name) { $('#name').focus(); return; }
-        $('#gate-go').disabled = true;
-        try {
-          const r = await postJson('/api/party/enter', { name });
-          store.set('hs.party.name', name);
-          S.token = r.token; store.sset('hs.party.tok', r.token);
-          boot();
-        } catch (e) { gate({ title: 'Couldn\'t join', text: e.message, home: true }); }
-      },
-    });
+    joinForm({ title: 'Watch Party', text: `${info.host} is hosting. Pick a name to join in.`, button: 'Join', home: true, path: '/api/party/enter' });
   }
 
+  /** Back in this browser after a reload: already joined, but the video needs a tap to start with sound. */
   function lobby(d) {
     const who = d.you.name;
     gate({
@@ -270,7 +289,7 @@
     showNote();
     if (st) return;
     if (P.fileId) player.stop({ stayFull: true });
-    video.pause(); // the tap on Enter started it, empty, for iOS
+    video.pause(); // the tap to join started it, empty, for iOS
     $('#tap').hidden = true;
     $('#player-title').textContent = 'Waiting room';
     $('#player-sub').textContent = `${d.host} hasn't started anything yet`;
@@ -377,5 +396,7 @@
     }
   });
 
-  boot().catch((e) => gate({ title: 'Watch Party', text: e.message, home: true }));
+  const came = !!store.sget('hs.party.in'); // just joined on the home page, which asked for the name
+  store.sset('hs.party.in', '');
+  boot(came).catch((e) => gate({ title: 'Watch Party', text: e.message, home: true }));
 })();

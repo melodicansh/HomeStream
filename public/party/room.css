@@ -21,6 +21,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gate input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gate button { margin-top: 18px; width: 100%; min-height: 46px; border: 0; border-radius: 8px; background: #fff; color: #000; font-weight: 700; font-size: 16px; }
 .gate button[disabled] { opacity: .6; }
+.gate .msg { background: #3a1820; border: 1px solid #6b2433; color: #ffd5dc; border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 14px; }
 .gate .alt { display: block; margin-top: 14px; text-align: center; color: var(--muted); text-decoration: underline; min-height: 44px; line-height: 44px; }
 
 /* On the shared player (player-core.js) */

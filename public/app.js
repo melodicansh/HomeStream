@@ -1193,10 +1193,20 @@
     const s = $('#party-start');
     if (s) s.onclick = () => startPartyQueue();
     const b = $('#party-join');
-    if (b) b.onclick = () => (WP.info && WP.info.mine ? openParty() : joinParty());
+    if (b) b.onclick = openParty;
     updatePartyStart();
   }
-  function joinParty() { location.href = '/party'; }
+  /** Join under this name, then open the room, which skips its own name screen. */
+  async function joinParty(name) {
+    let old = '';
+    try { old = sessionStorage.getItem('hs.party.tok'); } catch { /* off */ }
+    // This tab may still be in the party from before: leave first, or the same person would be listed twice.
+    if (old) await fetch('/api/party/leave', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Party-Token': old }, body: '{}' }).catch(() => {});
+    const r = await pApi('/api/party/enter', { name });
+    store.set('hs.party.name', name);
+    try { sessionStorage.setItem('hs.party.tok', r.token); sessionStorage.setItem('hs.party.in', '1'); } catch { /* off: the room asks for the name again */ }
+    location.href = '/party';
+  }
 
   // ----- the host's side: live SSE updates (with polling fallback), reporting what plays
   function applyHostState(d) {
@@ -1455,6 +1465,7 @@
     if (!box) return;
     chat.closeSheet();
     const i = WP.info;
+    const typed = $('#wp-name') && $('#wp-name').value; // a redraw while typing (the host started something else) keeps the name
     WP.link = null;
     if (!i) {
       const outside = isOutside();
@@ -1478,8 +1489,19 @@
       };
     } else if (!i.mine) {
       box.innerHTML = `<h2>Active Watch Party</h2><p class="hint">${esc(i.host)} is hosting${i.hasContent ? `: ${esc(i.title)}${i.sub ? ` · ${esc(i.sub)}` : ''}` : ' (waiting room)'}. ${i.watching} watching.</p>
-        <button class="btn btn-play" id="wp-join">Join the Watch Party</button>`;
-      $('#wp-join').onclick = joinParty;
+        <form id="wp-form" autocomplete="off"><label class="wp-field">Your name in the chat <input id="wp-name" maxlength="24" value="${esc(typed || store.get('hs.party.name') || partyName())}" autocomplete="nickname" spellcheck="false"></label>
+        <button class="btn btn-play" id="wp-join">Join the Watch Party</button></form>`;
+      $('#wp-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const name = $('#wp-name').value.trim();
+        if (!name) { $('#wp-name').focus(); return; }
+        $('#wp-join').disabled = true;
+        try { await joinParty(name); } catch (err) {
+          toast(err.message);
+          const b = $('#wp-join'); if (b) b.disabled = false;
+          loadParty().catch(() => {});
+        }
+      };
     } else {
       box.innerHTML = `<h2>Your Watch Party</h2>
         <p class="hint">Close this and play something: it plays for everyone, in sync. Pausing and seeking carry over too.</p>
